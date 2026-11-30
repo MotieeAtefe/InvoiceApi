@@ -1,4 +1,4 @@
-﻿using System;
+﻿using InvoiceApi.Exceptions;
 using Microsoft.AspNetCore.Http;
 
 namespace InvoiceApi.Services
@@ -28,7 +28,7 @@ namespace InvoiceApi.Services
                 return result;
             }
 
-            throw new Exception("Invalid User Identity");
+            throw new UnauthorizedException("Invalid User Identity");
         }
     }
 }
