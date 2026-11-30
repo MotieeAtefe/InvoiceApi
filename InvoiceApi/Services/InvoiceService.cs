@@ -5,6 +5,7 @@ using InvoiceApi.Audit.Model;
 using InvoiceApi.Audit.Services;
 using InvoiceApi.Data;
 using InvoiceApi.Dtos;
+using InvoiceApi.Exceptions;
 using InvoiceApi.Models;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -36,7 +37,7 @@ namespace InvoiceApi.Services
 
             if (dto.Items == null || !dto.Items.Any())
             {
-                throw new Exception("Invoice must have at least one item");
+                throw new BadRequestException("Invoice must have at least one item");
             }
 
             var invoice = new Invoice
@@ -54,7 +55,7 @@ namespace InvoiceApi.Services
 
                 if (product == null)
                 {
-                    throw new Exception($"Product {item.ProductId} is not found!");
+                    throw new BadRequestException($"Product {item.ProductId} is not found!");
                 }
 
                 invoice.Items.Add(new InvoiceItem
