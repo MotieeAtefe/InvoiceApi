@@ -1,4 +1,5 @@
 ﻿
+using InvoiceApi.Exceptions;
 using InvoiceApi.Services;
 using Microsoft.AspNetCore.Http;
 using System;
@@ -53,7 +54,7 @@ namespace InvoiceApi.Tests
             CurrentUser currentUser = new CurrentUser(_httpContext);
 
             // Act & Assert
-            Assert.Throws<Exception>(() => currentUser.GetUserId());
+            Assert.Throws<UnauthorizedException>(() => currentUser.GetUserId());
         }
 
         [Fact]
@@ -69,7 +70,7 @@ namespace InvoiceApi.Tests
             CurrentUser currentUser = new CurrentUser(_httpContext);
 
             // Act & Assert
-            Assert.Throws<Exception>(() => currentUser.GetUserId());
+            Assert.Throws<UnauthorizedException>(() => currentUser.GetUserId());
         }
 
         [Fact]
@@ -85,7 +86,7 @@ namespace InvoiceApi.Tests
             CurrentUser currentUser = new CurrentUser(_httpContext);
 
             // Act & Assert
-            Assert.Throws<Exception>(() => currentUser.GetUserId());
+            Assert.Throws<UnauthorizedException>(() => currentUser.GetUserId());
         }
 
         [Fact]
@@ -101,7 +102,7 @@ namespace InvoiceApi.Tests
             CurrentUser currentUser = new CurrentUser(_httpContext);
 
             // Act & Assert
-            Assert.Throws<Exception>(() => currentUser.GetUserId());
+            Assert.Throws<UnauthorizedException>(() => currentUser.GetUserId());
         }
         [Fact]
         public void GetUserId_WithNullHttpContext_ThrowsException()
@@ -112,7 +113,7 @@ namespace InvoiceApi.Tests
             CurrentUser currentUser = new CurrentUser(_httpContext);
 
             // Act & Assert
-            Assert.Throws<Exception>(() => currentUser.GetUserId());
+            Assert.Throws<UnauthorizedException>(() => currentUser.GetUserId());
         }
     }
 }
