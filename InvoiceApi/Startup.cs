@@ -1,6 +1,7 @@
 using InvoiceApi.Audit;
 using InvoiceApi.Audit.Services;
 using InvoiceApi.Data;
+using InvoiceApi.Middleware;
 using InvoiceApi.Security;
 using InvoiceApi.Services;
 using InvoiceApi.Settings;
@@ -114,9 +115,10 @@ namespace InvoiceApi
 
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseExceptionMiddleware();
+
             if (env.IsDevelopment())
             {
-                app.UseDeveloperExceptionPage();
                 app.UseSwagger();
                 app.UseSwaggerUI();
             }
