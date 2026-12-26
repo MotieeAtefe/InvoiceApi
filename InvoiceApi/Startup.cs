@@ -17,6 +17,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using MongoDB.Driver;
 using System.Text;
+using StackExchange.Redis;
 
 namespace InvoiceApi
 {
@@ -55,11 +56,25 @@ namespace InvoiceApi
                 return new MongoClient(settings.ConnectionString);
             });
 
+            services.AddSingleton<IConnectionMultiplexer>(serviceProvider =>
+            {
+                var settings = serviceProvider
+                    .GetRequiredService<IOptions<RedisSettings>>()
+                    .Value;
+
+                return ConnectionMultiplexer.Connect(settings.ConnectionString);
+            });
+
+
+
             services.Configure<MongoSettings>(
                 Configuration.GetSection("MongoSettings"));
 
             services.Configure<JwtSettings>(
                 Configuration.GetSection(JwtSettings.SectionName));
+
+            services.Configure<RedisSettings>(
+                Configuration.GetSection("RedisSettings"));
 
             var bytesOutput = Encoding.UTF8.GetBytes(
                 Configuration["JwtSettings:SecretKey"]);
