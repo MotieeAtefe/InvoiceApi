@@ -56,14 +56,7 @@ namespace InvoiceApi
                 return new MongoClient(settings.ConnectionString);
             });
 
-            services.AddSingleton<IConnectionMultiplexer>(serviceProvider =>
-            {
-                var settings = serviceProvider
-                    .GetRequiredService<IOptions<RedisSettings>>()
-                    .Value;
-
-                return ConnectionMultiplexer.Connect(settings.ConnectionString);
-            });
+            services.AddSingleton<IRedisConnectionProvider, RedisConnectionProvider>();
 
 
 
