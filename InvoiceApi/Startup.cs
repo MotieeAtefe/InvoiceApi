@@ -46,6 +46,8 @@ namespace InvoiceApi
             services.AddScoped<ICurrentUser, CurrentUser>();
 
             services.AddScoped<IInvoiceAuditService, InvoiceAuditService>();
+            services.AddSingleton<IAuditEventQueue, AuditEventQueue>();
+            services.AddHostedService<AuditBackgroundService>();
 
             services.AddSingleton<IMongoClient>(serviceProvider =>
             {
