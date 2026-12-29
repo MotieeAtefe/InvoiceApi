@@ -51,17 +51,6 @@ InvoiceApi/
 InvoiceApi.Tests/ # xUnit tests
 ```
 
-## Swagger Preview
-
-> Add a real screenshot to make the project feel tangible for reviewers.
-
-- Suggested path: `docs/images/swagger.png`
-- Suggested capture: Swagger UI showing Auth / Product / Invoice endpoints.
-
-```md
-![Swagger UI](docs/images/swagger.png)
-```
-
 ## Prerequisites
 
 Before running the project, make sure you have:
