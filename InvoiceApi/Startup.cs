@@ -46,6 +46,8 @@ namespace InvoiceApi
             services.AddScoped<ICurrentUser, CurrentUser>();
 
             services.AddScoped<IInvoiceAuditService, InvoiceAuditService>();
+            services.AddSingleton<IAuditEventQueue, AuditEventQueue>();
+            services.AddHostedService<AuditBackgroundService>();
 
             services.AddSingleton<IMongoClient>(serviceProvider =>
             {
@@ -56,14 +58,7 @@ namespace InvoiceApi
                 return new MongoClient(settings.ConnectionString);
             });
 
-            services.AddSingleton<IConnectionMultiplexer>(serviceProvider =>
-            {
-                var settings = serviceProvider
-                    .GetRequiredService<IOptions<RedisSettings>>()
-                    .Value;
-
-                return ConnectionMultiplexer.Connect(settings.ConnectionString);
-            });
+            services.AddSingleton<IRedisConnectionProvider, RedisConnectionProvider>();
 
 
 

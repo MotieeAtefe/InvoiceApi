@@ -19,16 +19,16 @@ namespace InvoiceApi.Services
     {
         private readonly AppDbContext _appDbContext;
         private readonly ICurrentUser _currentUser;
-        private readonly IInvoiceAuditService _auditChange;
+        private readonly IAuditEventQueue _auditQueue;
 
         public InvoiceService(
             AppDbContext appDbContext,
             ICurrentUser currentUser,
-            IInvoiceAuditService auditChange)
+            IAuditEventQueue auditQueue)
         {
             _appDbContext = appDbContext;
             _currentUser = currentUser;
-            _auditChange = auditChange;
+            _auditQueue = auditQueue;
         }
 
         public async Task<int> CreateAsync(CreateInvoiceDto dto)
@@ -130,7 +130,7 @@ namespace InvoiceApi.Services
                 Changes = changes
             };
 
-            await _auditChange.CreateAsync(auditEvent);
+            await _auditQueue.EnqueueAsync(auditEvent);
 
             return invoice.Id;
         }
