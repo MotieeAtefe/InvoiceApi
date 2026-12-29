@@ -11,10 +11,11 @@ RESTful **Invoice & Product Management API** built with **ASP.NET Core Web API (
 - **JWT Authentication & Authorization** – JWT Bearer tokens with BCrypt password hashing; `Invoice` and `Product` controllers are protected with `[Authorize]`.
 - **Invoice Total Calculation** – Automatic calculation of invoice amounts on the server.
 - **Invoice Audit Logging** – Records changes made to invoices and their items in MongoDB via a dedicated audit service.
+- **Background Processing & Concurrency** – Audit events are pushed onto a thread-safe bounded `Channel<T>` queue (`IAuditEventQueue`) and persisted asynchronously on a background worker (`AuditBackgroundService` deriving from `BackgroundService`), decoupling MongoDB writes from HTTP request latency. Includes bounded backpressure (`FullMode.Wait`), `CancellationToken` support, DI scope-per-event resolution, and per-event exception isolation.
 - **Global Exception Handling** – Custom exception middleware with typed application exceptions (`BadRequest`, `NotFound`, `Conflict`, `Unauthorized`).
-- **Redis Connection Infrastructure** – Lazy `IRedisConnectionProvider` / `RedisConnectionProvider` using StackExchange.Redis.
+- **Redis Connection Infrastructure** – Thread-safe lazy `IRedisConnectionProvider` / `RedisConnectionProvider` using `SemaphoreSlim` double-checked locking with StackExchange.Redis.
 - **Interactive API Documentation** – Swagger UI (enabled in Development) with JWT Bearer authorization support.
-- **Unit Testing** – Automated tests using xUnit for invoice business logic, token service, password hashing, current-user handling, and exception middleware.
+- **Unit Testing** – Automated tests using xUnit for invoice business logic, background queue concurrency and worker resilience, token service, password hashing, current-user handling, and exception middleware.
 
 ## Tech Stack
 
@@ -38,7 +39,7 @@ InvoiceApi/
   Middleware/     # Global exception handling middleware
   Exceptions/     # Custom application exceptions
   Security/       # BCrypt password hasher
-  Audit/          # MongoDB audit models and service
+  Audit/          # MongoDB audit models, channel queue, and background worker
   Settings/       # Strongly typed options (JwtSettings, MongoSettings, RedisSettings)
   Migrations/     # EF Core migrations
 InvoiceApi.Tests/ # xUnit unit tests

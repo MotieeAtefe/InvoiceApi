@@ -8,6 +8,7 @@ using InvoiceApi.Services;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -26,10 +27,20 @@ namespace InvoiceApi.Tests.Services
             public int GetUserId() => _userId;
         }
 
-        private class FakeAuditService : IInvoiceAuditService
+        private class FakeAuditEventQueue : IAuditEventQueue
         {
-            public Task CreateAsync(InvoiceAuditEvent auditEvent) => Task.CompletedTask;
+            public List<InvoiceAuditEvent> Events { get; } = new List<InvoiceAuditEvent>();
 
+            public ValueTask EnqueueAsync(InvoiceAuditEvent auditEvent, CancellationToken cancellationToken = default)
+            {
+                Events.Add(auditEvent);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask<InvoiceAuditEvent> DequeueAsync(CancellationToken cancellationToken)
+            {
+                throw new NotSupportedException();
+            }
         }
 
         public static AppDbContext CreateDb()
@@ -50,7 +61,7 @@ namespace InvoiceApi.Tests.Services
 
             await db.SaveChangesAsync();
 
-            var servise = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService());
+            var servise = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
 
             var dto = new CreateInvoiceDto()
             {
@@ -86,7 +97,7 @@ namespace InvoiceApi.Tests.Services
 
             await db.SaveChangesAsync();
 
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
 
             var dto = new CreateInvoiceDto()
             {
@@ -105,7 +116,7 @@ namespace InvoiceApi.Tests.Services
         {
             using var db = CreateDb();
 
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
 
             var dto = new CreateInvoiceDto()
             {
@@ -133,7 +144,7 @@ namespace InvoiceApi.Tests.Services
             });
 
             await db.SaveChangesAsync();
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
             var result = await service.GetById(1);
 
             Assert.Null(result);
@@ -163,12 +174,39 @@ namespace InvoiceApi.Tests.Services
             });
 
             await db.SaveChangesAsync();
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
             var result = await service.GetAll();
 
             Assert.Single(result);
             Assert.Equal("mahdieh", result[0].CustomerName);
             Assert.Equal(1, result[0].Id == 1 ? 1 : 0); 
+        }
+
+        [Fact]
+        public async Task CreateAsync_WithValidItems_EnqueuesAuditEvent()
+        {
+            using var db = CreateDb();
+            db.Products.Add(new Product { Id = 1, Name = "Pen", Price = 5m });
+            await db.SaveChangesAsync();
+
+            var queue = new FakeAuditEventQueue();
+            var service = new InvoiceService(db, new FakeCurrentUser(1), queue);
+
+            var dto = new CreateInvoiceDto
+            {
+                CustomerName = "Mahla",
+                Items = new List<CreateInvoiceItemDto>
+                {
+                    new CreateInvoiceItemDto { ProductId = 1, Quantity = 3 }
+                }
+            };
+
+            var invoiceId = await service.CreateAsync(dto);
+
+            var auditEvent = Assert.Single(queue.Events);
+            Assert.Equal(invoiceId, auditEvent.InvoiceId);
+            Assert.Equal(1, auditEvent.UserId);
+            Assert.NotEmpty(auditEvent.Changes);
         }
     }
 }
