@@ -57,7 +57,7 @@ namespace InvoiceApi
             });
 
             services.AddSingleton<IRedisConnectionProvider, RedisConnectionProvider>();
-
+            services.AddScoped<ICacheService, RedisCacheService>();
 
 
             services.Configure<MongoSettings>(
