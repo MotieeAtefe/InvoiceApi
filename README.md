@@ -1,6 +1,8 @@
 # InvoiceApi
 
-RESTful **Invoice & Product Management API** built with **ASP.NET Core Web API (C#)** and **Entity Framework Core**, with JWT authentication, SQL Server persistence, MongoDB audit logging, global exception handling, and xUnit unit tests.
+RESTful **Invoice & Product Management API** built with **ASP.NET Core Web API (C#)** and **Entity Framework Core**, featuring JWT authentication, SQL Server persistence, MongoDB audit logging, Redis connection infrastructure, global exception handling, background processing, and automated xUnit tests.
+
+The project provides invoice and product management, secure authentication, automatic invoice total calculation, and asynchronous audit logging to track changes made to invoices and their items.
 
 > **Status:** The project currently targets **.NET 5** (out of support). An upgrade to **.NET 8** is planned as the next maintenance step.
 
@@ -8,24 +10,39 @@ RESTful **Invoice & Product Management API** built with **ASP.NET Core Web API (
 
 - **Invoice Management** – Create, list, retrieve, and print invoices (`api/Invoice`).
 - **Product Management** – Full CRUD operations for products (`api/Product`).
-- **JWT Authentication & Authorization** – JWT Bearer tokens with BCrypt password hashing; `Invoice` and `Product` controllers are protected with `[Authorize]`.
-- **Invoice Total Calculation** – Automatic calculation of invoice amounts on the server.
-- **Invoice Audit Logging** – Records changes made to invoices and their items in MongoDB via a dedicated audit service.
-- **Background Processing & Concurrency** – Audit events are pushed onto a thread-safe bounded `Channel<T>` queue (`IAuditEventQueue`) and persisted asynchronously on a background worker (`AuditBackgroundService` deriving from `BackgroundService`), decoupling MongoDB writes from HTTP request latency. Includes bounded backpressure (`FullMode.Wait`), `CancellationToken` support, DI scope-per-event resolution, and per-event exception isolation.
-- **Global Exception Handling** – Custom exception middleware with typed application exceptions (`BadRequest`, `NotFound`, `Conflict`, `Unauthorized`).
-- **Redis Connection Infrastructure** – Thread-safe lazy `IRedisConnectionProvider` / `RedisConnectionProvider` using `SemaphoreSlim` double-checked locking with StackExchange.Redis.
-- **Interactive API Documentation** – Swagger UI (enabled in Development) with JWT Bearer authorization support.
-- **Unit Testing** – Automated tests using xUnit for invoice business logic, background queue concurrency and worker resilience, token service, password hashing, current-user handling, and exception middleware.
+- **JWT Authentication & Authorization** – JWT Bearer authentication with BCrypt password hashing. Invoice and Product endpoints are protected using `[Authorize]`.
+- **Invoice Total Calculation** – Automatically calculates invoice amounts on the server.
+- **Invoice Audit Logging** – Tracks changes made to invoices and their items.
+- **Asynchronous Audit Processing** – Uses a thread-safe bounded `Channel<T>` queue (`IAuditEventQueue`) to decouple audit logging from HTTP request processing.
+- **Background Audit Worker** – Persists audit events asynchronously through `AuditBackgroundService`, with cancellation support, dependency injection scopes, backpressure handling, and per-event exception isolation.
+- **MongoDB Audit Storage** – Stores invoice change events in MongoDB.
+- **Global Exception Handling** – Custom exception middleware with typed application exceptions (`BadRequest`, `NotFound`, `Conflict`, and `Unauthorized`).
+- **Redis Connection Infrastructure** – Thread-safe lazy connection management using `IRedisConnectionProvider`, `SemaphoreSlim`, and StackExchange.Redis.
+- **API Documentation** – Interactive Swagger UI with JWT Bearer authorization support.
+- **Unit Testing** – Automated xUnit tests covering invoice business logic, audit queue concurrency, background worker resilience, token services, password hashing, current-user handling, and exception middleware.
+- **Integration Testing** – Integration tests for verifying API behavior and component interactions.
+- **Mocking** – Uses mock dependencies to isolate components and test application behavior.
 
 ## Tech Stack
 
 - **C# / ASP.NET Core Web API** (.NET 5 — planned upgrade to .NET 8)
-- **Entity Framework Core** + **SQL Server**
-- **MongoDB** (invoice audit log storage)
-- **Redis** (StackExchange.Redis — connection infrastructure)
-- **JWT Bearer** + **BCrypt**
-- **Swagger / OpenAPI**
-- **xUnit**
+- **Entity Framework Core** + **SQL Server** – Relational data persistence
+- **MongoDB** – Invoice audit log storage
+- **Redis** – Connection infrastructure using StackExchange.Redis
+- **JWT Bearer** – Authentication and authorization
+- **BCrypt** – Password hashing
+- **Swagger / OpenAPI** – API documentation
+- **xUnit** – Unit testing
+- **Docker** – Local database environment
+
+## API Overview
+
+| Area     | Examples                                                     |
+| -------- | ------------------------------------------------------------ |
+| Auth     | User registration and login, JWT generation                  |
+| Products | Create, retrieve, update, and delete products                |
+| Invoices | Create, list, retrieve, calculate totals, and print invoices |
+| Audit    | Store and review invoice change history in MongoDB           |
 
 ## Project Structure
 
@@ -38,89 +55,18 @@ InvoiceApi/
   Models/         # Domain entities
   Middleware/     # Global exception handling middleware
   Exceptions/     # Custom application exceptions
-  Security/       # BCrypt password hasher
+  Security/       # Authentication and password hashing
   Audit/          # MongoDB audit models, channel queue, and background worker
-  Settings/       # Strongly typed options (JwtSettings, MongoSettings, RedisSettings)
+  Settings/       # Strongly typed configuration options
   Migrations/     # EF Core migrations
+
 InvoiceApi.Tests/ # xUnit unit tests
 ```
 
 ## Prerequisites
 
-- **.NET 5 SDK**
+- **.NET 5 SDK** (current target)
 - **SQL Server** (local instance or Docker)
 - **MongoDB** (local instance or Docker)
 - **Redis** (optional at startup — connected lazily on first `GetConnectionAsync()` call)
 - **Git**
-
-## Getting Started
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/MotieeAtefe/InvoiceApi.git
-cd InvoiceApi
-```
-
-### 2. Configure settings and secrets
-
-Make sure SQL Server and MongoDB are running, then update `InvoiceApi/appsettings.json` or use [.NET User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets) for sensitive values (never commit real secrets).
-
-Configuration sections expected by the application:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=InvoiceApiDb;Trusted_Connection=True;MultipleActiveResultSets=true"
-  },
-  "JwtSettings": {
-    "Issuer": "InvoiceApi",
-    "Audience": "InvoiceApiUsers",
-    "ExpiryMinutes": 120
-  },
-  "MongoSettings": {
-    "ConnectionString": "mongodb://localhost:27017",
-    "DatabaseName": "LogInvoices",
-    "InvoicesCollectionName": "Invoice"
-  },
-  "RedisSettings": {
-    "ConnectionString": "localhost:6379",
-    "CacheExpirationMinutes": 5
-  }
-}
-```
-
-Both `ConnectionStrings:DefaultConnection` and `JwtSettings:SecretKey` are intentionally left out of `appsettings.json` in the repository. Set them in User Secrets from the repository root:
-
-```bash
-dotnet user-secrets init --project InvoiceApi/InvoiceApi.csproj
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=InvoiceApiDb;Trusted_Connection=True;MultipleActiveResultSets=true" --project InvoiceApi/InvoiceApi.csproj
-dotnet user-secrets set "JwtSettings:SecretKey" "<your-strong-secret-key>" --project InvoiceApi/InvoiceApi.csproj
-```
-
-### 3. Apply database migrations (first run)
-
-```bash
-dotnet ef database update --project InvoiceApi/InvoiceApi.csproj
-```
-
-(Requires the `dotnet-ef` CLI tool: `dotnet tool install --global dotnet-ef`.)
-
-### 4. Run the API
-
-```bash
-dotnet restore
-dotnet run --project InvoiceApi/InvoiceApi.csproj
-```
-
-In Development, open **Swagger UI** at:
-
-`https://localhost:5001/swagger` (or `http://localhost:5000/swagger`)
-
-> Note: `launchSettings.json` currently sets `launchUrl` to `weatherforecast`; navigate manually to `/swagger` to view the API documentation.
-
-### 5. Run unit tests
-
-```bash
-dotnet test
-```

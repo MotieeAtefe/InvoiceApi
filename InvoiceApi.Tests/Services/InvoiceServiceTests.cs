@@ -5,6 +5,7 @@ using InvoiceApi.Dtos;
 using InvoiceApi.Exceptions;
 using InvoiceApi.Models;
 using InvoiceApi.Services;
+using InvoiceApi.Tests.Fakes;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -61,7 +62,9 @@ namespace InvoiceApi.Tests.Services
 
             await db.SaveChangesAsync();
 
-            var servise = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
+
+            var servise = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService(), new FakeCacheService());
+
 
             var dto = new CreateInvoiceDto()
             {
@@ -97,7 +100,8 @@ namespace InvoiceApi.Tests.Services
 
             await db.SaveChangesAsync();
 
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService(), new FakeCacheService());
+
 
             var dto = new CreateInvoiceDto()
             {
@@ -116,7 +120,7 @@ namespace InvoiceApi.Tests.Services
         {
             using var db = CreateDb();
 
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService(), new FakeCacheService());
 
             var dto = new CreateInvoiceDto()
             {
@@ -144,8 +148,7 @@ namespace InvoiceApi.Tests.Services
             });
 
             await db.SaveChangesAsync();
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
-            var result = await service.GetById(1);
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService(), new FakeCacheService());
 
             Assert.Null(result);
         }
@@ -174,7 +177,8 @@ namespace InvoiceApi.Tests.Services
             });
 
             await db.SaveChangesAsync();
-            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditEventQueue());
+            var service = new InvoiceService(db, new FakeCurrentUser(1), new FakeAuditService(), new FakeCacheService());
+
             var result = await service.GetAll();
 
             Assert.Single(result);
