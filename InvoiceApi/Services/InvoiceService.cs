@@ -20,15 +20,19 @@ namespace InvoiceApi.Services
         private readonly AppDbContext _appDbContext;
         private readonly ICurrentUser _currentUser;
         private readonly IInvoiceAuditService _auditChange;
+        private readonly ICacheService _cacheService;
+
 
         public InvoiceService(
             AppDbContext appDbContext,
             ICurrentUser currentUser,
-            IInvoiceAuditService auditChange)
+            IInvoiceAuditService auditChange,
+            ICacheService cacheService)
         {
             _appDbContext = appDbContext;
             _currentUser = currentUser;
             _auditChange = auditChange;
+            _cacheService = cacheService;
         }
 
         public async Task<int> CreateAsync(CreateInvoiceDto dto)
@@ -132,14 +136,20 @@ namespace InvoiceApi.Services
 
             await _auditChange.CreateAsync(auditEvent);
 
+            await _cacheService.RemoveAsync($"invoices:user:{userId}");
+
             return invoice.Id;
         }
 
         public async Task<InvoiceDto?> GetById(int id)
         {
             var userId = _currentUser.GetUserId();
+            var cacheKey = $"invoice:user:{userId}:{id}";
+            var cached = await _cacheService.GetAsync<InvoiceDto>(cacheKey);
+            if (cached != null)
+                return cached;
 
-            return await _appDbContext.Invoices
+            var invoice = await _appDbContext.Invoices
                 .Where(i => i.Id == id && i.UserId == userId)
                 .Select(i => new InvoiceDto
                 {
@@ -157,30 +167,42 @@ namespace InvoiceApi.Services
                     }).ToList()
                 })
                 .FirstOrDefaultAsync();
+
+            if (invoice != null)
+                await _cacheService.SetAsync(cacheKey, invoice);
+
+            return invoice;
         }
 
         public async Task<List<InvoiceDto>> GetAll()
         {
             var userId = _currentUser.GetUserId();
+            var cacheKey = $"invoices:user:{userId}";
 
-            return await _appDbContext.Invoices
-                .Where(i => i.UserId == userId)
-                .Select(i => new InvoiceDto
-                {
-                    Id = i.Id,
-                    CustomerName = i.CustomerName,
-                    Date = i.Date,
-                    TotalAmount = i.TotalAmount,
-                    Items = i.Items.Select(ii => new InvoiceItemDto
-                    {
-                        InvoiceId = ii.InvoiceId,
-                        ProductId = ii.ProductId,
-                        ProductName = ii.Product.Name,
-                        Quantity = ii.Quantity,
-                        UnitPrice = ii.UnitPrice
-                    }).ToList()
-                })
-                .ToListAsync();
+            var cached = await _cacheService.GetAsync<List<InvoiceDto>>(cacheKey);
+            if (cached != null)
+                return cached;
+
+            var invoices = await _appDbContext.Invoices
+                     .Where(i => i.UserId == userId)
+                          .Select(i => new InvoiceDto
+                          {
+                              Id = i.Id,
+                              CustomerName = i.CustomerName,
+                              Date = i.Date,
+                              TotalAmount = i.TotalAmount,
+                              Items = i.Items.Select(ii => new InvoiceItemDto
+                              {
+                                  InvoiceId = ii.InvoiceId,
+                                  ProductId = ii.ProductId,
+                                  ProductName = ii.Product.Name,
+                                  Quantity = ii.Quantity,
+                                  UnitPrice = ii.UnitPrice
+                              }).ToList()
+                          }).ToListAsync();
+            await _cacheService.SetAsync(cacheKey, invoices);
+            return invoices;
+
         }
     }
 }
